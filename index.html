@@ -1,0 +1,359 @@
+<!--
+Private Online Art Gallery — Single-file HTML (Ready)
+Place this file (index.html) and a folder named `photos/` (with photo1.jpg ... photo6.jpg) and optionally `music.mp3` in the same directory.
+All 6 captions and secret notes for Drishti are pre-filled. Change PASSCODE near the top of the script if you want a different code.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>The Private Gallery — For Drishti</title>
+  <meta name="description" content="Private online art gallery with 6 photos, lightbox, captions, secret notes, fade-in animations, passcode gate, and optional music." />
+  <style>
+    :root{ --bg:#0b0b10; --ink:#e8e8f3; --muted:#a7a7bf; --accent:#8aa6ff; --glass:rgba(255,255,255,.06); }
+    *{ box-sizing:border-box }
+    html,body{ height:100%; margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale }
+    a{ color:var(--accent) }
+    h1,h2{ margin:0 0 8px; line-height:1.05 }
+    .wrap{ width:min(1100px,92vw); margin:0 auto; padding:28px 0 }
+
+    /* Hero */
+    .hero{ min-height:52vh; display:grid; place-items:center; background:
+      radial-gradient(800px 400px at 20% 20%, rgba(138,166,255,.10), transparent 60%),
+      radial-gradient(800px 500px at 80% 80%, rgba(255,255,255,.06), transparent 60%),
+      var(--bg); position:relative; overflow:hidden }
+    .card{ width:min(920px,92vw); padding:26px; border-radius:22px; background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03)); border:1px solid rgba(255,255,255,.10); box-shadow:0 18px 48px rgba(0,0,0,.35); backdrop-filter: blur(6px) }
+    .subtitle{ color:var(--muted); margin:10px 0 14px; text-align:center }
+    .actions{ display:flex; gap:12px; justify-content:center; margin-top:8px; flex-wrap:wrap }
+    .btn{ appearance:none; border:none; cursor:pointer; padding:10px 16px; border-radius:12px; font-weight:700; letter-spacing:.2px; color:#0b0b10; background: linear-gradient(180deg,#c6d4ff,#8aa6ff); box-shadow:0 10px 22px rgba(138,166,255,.28) }
+    .btn.secondary{ background:transparent; color:var(--ink); border:1px solid rgba(255,255,255,.12) }
+    .micro{ font-size:13px; color:var(--muted); text-align:center; margin-top:12px }
+
+    /* Grid & tiles */
+    .grid{ display:grid; grid-template-columns: repeat(12, 1fr); gap:14px; align-items:stretch }
+    figure{ margin:0; position:relative; cursor:pointer; border-radius:14px; overflow:hidden; background:var(--glass); border:1px solid rgba(255,255,255,.08); display:block }
+    figure img{ width:100%; height:100%; object-fit:cover; display:block }
+    figure.square{ grid-column: span 4; aspect-ratio: 1/1 }
+    figure.wide{ grid-column: span 8; aspect-ratio: 16/9 }
+    figure.tall{ grid-column: span 4; aspect-ratio: 3/4 }
+    @media (max-width:860px){ figure.square, figure.wide, figure.tall{ grid-column: span 12; aspect-ratio: auto } }
+
+    .badge{ position:absolute; top:10px; left:10px; font-size:12px; padding:6px 8px; border-radius:999px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); color:#e7ebff; letter-spacing:.3px }
+    figcaption{ position:absolute; inset:auto 0 0 0; padding:10px 12px; font-size:14px; color:#e9ecff; background:linear-gradient(180deg, transparent, rgba(0,0,0,.58)); opacity:0; transform:translateY(8px); transition:.28s ease }
+    figure:hover figcaption{ opacity:1; transform:translateY(0) }
+
+    /* Fade-in */
+    .fade{ opacity:0; transform:translateY(10px); transition: opacity .6s ease, transform .6s ease }
+    .fade.show{ opacity:1; transform:none }
+
+    /* Lightbox */
+    .lightbox{ position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,0,.9); z-index:50 }
+    .lightbox.open{ display:grid }
+    .lightbox-figure{ width:min(96vw,1100px); max-height:96vh; margin:0; display:grid; gap:12px; align-items:center }
+    .lightbox img{ width:100%; max-height:78vh; object-fit:contain; border-radius:12px; display:block }
+    .lb-caption{ color:#cfd6ff; font-size:15px; text-align:center; padding:0 4px }
+    .lb-close, .lb-prev, .lb-next, .lb-secret{ position:absolute; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); padding:10px 12px; border-radius:10px; cursor:pointer; color:#fff; font-weight:700 }
+    .lb-close{ top:22px; right:22px; transform:none }
+    .lb-prev{ left:20px; top:50%; transform:translateY(-50%) }
+    .lb-next{ right:20px; top:50%; transform:translateY(-50%) }
+    .lb-secret{ bottom:26px; right:26px; top:auto; transform:none; font-size:14px }
+
+    /* Secret toast */
+    .secret-toast{ position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); padding:10px 14px; border-radius:12px; color:#e7ebff; z-index:60; display:none; max-width:92vw; text-align:center }
+
+    /* Audio toggle */
+    .audio-toggle{ position:fixed; right:16px; bottom:16px; z-index:60; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color:#e7ebff; border-radius:14px; padding:10px 12px; cursor:pointer }
+
+    /* Passcode gate */
+    .gate{ position:fixed; inset:0; display:grid; place-items:center; background: radial-gradient(1000px 600px at 80% -10%, rgba(138,166,255,.06), transparent 60%), var(--bg); z-index:100 }
+    .gate-card{ width:min(460px,92vw); padding:20px; border-radius:14px; background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.08); box-shadow:0 18px 48px rgba(0,0,0,.4); text-align:center }
+    .gate input{ width:100%; padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.03); color:#fff; outline:none; margin:10px 0 }
+    .hint{ font-size:13px; color:var(--muted) }
+    footer{ color:var(--muted); text-align:center; padding:22px 0 64px }
+    code{ background:rgba(255,255,255,.03); padding:2px 6px; border-radius:6px; font-size:13px }
+  </style>
+</head>
+<body>
+  <!-- Optional ambience audio (place music.mp3 next to this HTML or change src) -->
+  <audio id="ambience" src="music.mp3" loop preload="auto"></audio>
+  <button class="audio-toggle" id="audioToggle" aria-pressed="false" title="Toggle music">♪ Play music</button>
+
+  <!-- Passcode Gate -->
+  <div class="gate" id="gate" role="dialog" aria-modal="true" aria-label="Passcode gate">
+    <div class="gate-card" role="document">
+      <h2>Private Exhibition</h2>
+      <p class="subtitle">Enter the passcode to step inside.</p>
+      <input id="gateInput" type="password" placeholder="Passcode" autocomplete="off" aria-label="Passcode input" />
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:8px">
+        <button class="btn" id="gateBtn">Enter</button>
+        <button class="btn secondary" id="gateDemo">Demo</button>
+      </div>
+      <p class="hint" id="gateMsg" aria-live="polite" style="margin-top:10px"></p>
+      <p class="hint" style="margin-top:8px">Hint: her nickname in uppercase (change PASSCODE inside the code if needed).</p>
+    </div>
+  </div>
+
+  <!-- Hero -->
+  <header class="hero" role="banner">
+    <div class="card" role="presentation">
+      <h1 style="font-size:28px">The Gallery of You</h1>
+      <p class="subtitle">Six pieces. One story: us.</p>
+      <div class="actions">
+        <a class="btn" href="#room1">Enter Gallery</a>
+        <button class="btn secondary" id="aboutBtn">How to use</button>
+      </div>
+      <p class="micro">Place images in <code>photos/</code> as <code>photo1.jpg</code> … <code>photo6.jpg</code>. Optional: place <code>music.mp3</code> for ambience.</p>
+    </div>
+  </header>
+
+  <!-- Exhibition (6 photos) -->
+  <main id="room1" class="wrap" role="main" aria-label="Gallery main">
+    <h2 style="font-size:22px; margin-bottom:6px">Exhibition I — First Memories</h2>
+    <p class="subtitle" style="margin-bottom:16px">Click any piece to open it. Use the key to reveal secret notes.</p>
+
+    <div class="grid" aria-live="polite">
+      <!-- Replace photoX.jpg with your actual images. Captions & secrets below are already filled for Drishti. -->
+      <figure class="square fade" data-caption="The day it all felt possible."
+              data-secret="সে দিন থেকেই আমি দেখেছি — সবকিছু বদলে যায় যখন তুমি হাসো। (Since that day I've seen: everything changes when you smile.)">
+        <span class="badge">Exhibit 01</span>
+        <img loading="lazy" src="photos/photo1.jpg" alt="photo1">
+        <figcaption>“That light — the first time I knew it might be us.”</figcaption>
+      </figure>
+
+      <figure class="tall fade" data-caption="A smile that cancelled gravity."
+              data-secret="File under: reasons I stayed. তোমার হাসিই আমার ঠিকানা। (Your smile is my address.)">
+        <span class="badge">Exhibit 02</span>
+        <img loading="lazy" src="photos/photo2.jpg" alt="photo2">
+        <figcaption>“A small curve that rebalanced my whole world.”</figcaption>
+      </figure>
+
+      <figure class="wide fade" data-caption="When a random day learned your name."
+              data-secret="I promised myself small things: coffee, slow walks, your hand in mine — and I kept them.">
+        <span class="badge">Exhibit 03</span>
+        <img loading="lazy" src="photos/photo3.jpg" alt="photo3">
+        <figcaption>“An ordinary afternoon that decided to become a memory.”</figcaption>
+      </figure>
+
+      <figure class="square fade" data-caption="The warm start."
+              data-secret="বৃষ্টিতে এই মুহূর্তটি আমি বারবার দেখি — তোমার কোলেই শান্তি। (I rewatch this moment in the rain — peace is in your arms.)">
+        <span class="badge">Exhibit 04</span>
+        <img loading="lazy" src="photos/photo4.jpg" alt="photo4">
+        <figcaption>“Where the first ‘we’ felt honest and easy.”</figcaption>
+      </figure>
+
+      <figure class="square fade" data-caption="A gentle laugh."
+              data-secret="I keep this sound like a talisman. তুমি বলো — আমি ছুটে আসব। (Say the word — I'll run.)">
+        <span class="badge">Exhibit 05</span>
+        <img loading="lazy" src="photos/photo5.jpg" alt="photo5">
+        <figcaption>“That laugh that does more than brighten rooms — it saves days.”</figcaption>
+      </figure>
+
+      <figure class="tall fade" data-caption="A tiny forever."
+              data-secret="Always, always you. ছোট অঙ্গীকার: প্রতিটি সকালে তোমাকে বেছে নেব। (Small promise: I'll choose you each morning.)">
+        <span class="badge">Exhibit 06</span>
+        <img loading="lazy" src="photos/photo6.jpg" alt="photo6">
+        <figcaption>“A small, stubborn kind of forever folded into one breath.”</figcaption>
+      </figure>
+    </div>
+  </main>
+
+  <footer class="wrap" role="contentinfo">
+    <p>“This gallery exists because you exist.”</p>
+    <p class="micro">Duplicate any <code>&lt;figure&gt;</code> to add more works later. Keep naming: <code>photo7.jpg</code>, <code>photo8.jpg</code>…</p>
+    <p style="margin-top:6px"><a href="#room1">Back to top</a></p>
+  </footer>
+
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" aria-modal="true" role="dialog" aria-label="Image viewer">
+    <button class="lb-close" id="lbClose" aria-label="Close">✕</button>
+    <button class="lb-prev" id="lbPrev" aria-label="Previous">‹</button>
+
+    <div class="lightbox-figure" role="document">
+      <img id="lbImg" src="" alt="Expanded artwork">
+      <div class="lb-caption" id="lbCaption" aria-live="polite"></div>
+    </div>
+
+    <button class="lb-next" id="lbNext" aria-label="Next">›</button>
+    <button class="lb-secret" id="lbSecret" aria-label="Reveal secret">🔑 Show secret note</button>
+  </div>
+
+  <div class="secret-toast" id="secretToast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* -----------------------
+       Simple config (edit)
+       ----------------------- */
+    const PASSCODE = 'DRISHTI'; // change to your secret (case-sensitive)
+    const DEMO_PASSCODE = 'DEMO'; // demo button reveals gallery temporarily
+    /* ----------------------- */
+
+    // About / usage helper
+    document.getElementById('aboutBtn').addEventListener('click', () => {
+      alert('How to use: Put your 6 images in a folder named "photos" next to this HTML file, named photo1.jpg .. photo6.jpg. Optional: drop music.mp3 next to the file for ambience. Change PASSCODE inside the JS to set a custom code.');
+    });
+
+    // Fade-in on scroll
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('show'); });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.fade').forEach(el => observer.observe(el));
+
+    // Lightbox
+    const figures = Array.from(document.querySelectorAll('figure'));
+    const tiles = figures.map(f => f.querySelector('img'));
+    const lightbox = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lbImg');
+    const lbCaption = document.getElementById('lbCaption');
+    const lbClose = document.getElementById('lbClose');
+    const lbPrev = document.getElementById('lbPrev');
+    const lbNext = document.getElementById('lbNext');
+    const lbSecret = document.getElementById('lbSecret');
+    const secretToast = document.getElementById('secretToast');
+    let current = -1;
+    let secretVisible = false;
+    let secretTimeout = null;
+
+    function openLB(i){
+      current = i;
+      const figure = figures[current];
+      const img = tiles[current];
+      lbImg.src = img.src;
+      lbImg.alt = img.alt || 'Artwork';
+      lbCaption.textContent = figure.dataset.caption || figure.querySelector('figcaption')?.innerText || '';
+      lightbox.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      secretVisible = false;
+      lbSecret.textContent = '🔑 Show secret note';
+      secretToast.style.display = 'none';
+      if(secretTimeout){ clearTimeout(secretTimeout); secretTimeout = null; }
+    }
+
+    function closeLB(){
+      lightbox.classList.remove('open');
+      document.body.style.overflow = '';
+      lbImg.src = '';
+      current = -1;
+      secretVisible = false;
+      lbSecret.textContent = '🔑 Show secret note';
+      secretToast.style.display = 'none';
+      if(secretTimeout){ clearTimeout(secretTimeout); secretTimeout = null; }
+    }
+
+    function step(dir){
+      if(figures.length === 0) return;
+      current = (current + dir + figures.length) % figures.length;
+      openLB(current);
+    }
+
+    figures.forEach((fig, i) => {
+      fig.addEventListener('click', () => openLB(i));
+      fig.addEventListener('keydown', (e) => { if(e.key === 'Enter') openLB(i); });
+    });
+
+    lbClose.addEventListener('click', closeLB);
+    lbPrev.addEventListener('click', () => step(-1));
+    lbNext.addEventListener('click', () => step(1));
+
+    // Close when clicking backdrop
+    lightbox.addEventListener('click', (e) => { if(e.target === lightbox) closeLB(); });
+
+    window.addEventListener('keydown', (e) => {
+      if(!lightbox.classList.contains('open')) return;
+      if(e.key === 'Escape') closeLB();
+      if(e.key === 'ArrowLeft') step(-1);
+      if(e.key === 'ArrowRight') step(1);
+    });
+
+    // Secret note toggle (shows a toast)
+    lbSecret.addEventListener('click', () => {
+      if(current === -1) return;
+      const secret = figures[current].dataset.secret || 'This one is just for you.';
+      if(!secretVisible){
+        secretToast.textContent = secret;
+        secretToast.style.display = 'block';
+        lbSecret.textContent = '🔒 Hide secret';
+        secretVisible = true;
+        // auto-hide after 6s
+        if(secretTimeout) clearTimeout(secretTimeout);
+        secretTimeout = setTimeout(() => {
+          secretToast.style.display = 'none';
+          lbSecret.textContent = '🔑 Show secret note';
+          secretVisible = false;
+          secretTimeout = null;
+        }, 6000);
+      } else {
+        // hide now
+        secretToast.style.display = 'none';
+        lbSecret.textContent = '🔑 Show secret note';
+        secretVisible = false;
+        if(secretTimeout){ clearTimeout(secretTimeout); secretTimeout = null; }
+      }
+    });
+
+    // Audio toggle
+    const audio = document.getElementById('ambience');
+    const audioToggle = document.getElementById('audioToggle');
+    let playing = false;
+    audioToggle.addEventListener('click', async () => {
+      try{
+        if(!playing){
+          await audio.play();
+          playing = true;
+          audioToggle.textContent = '❚❚ Pause music';
+          audioToggle.setAttribute('aria-pressed','true');
+        } else {
+          audio.pause();
+          playing = false;
+          audioToggle.textContent = '♪ Play music';
+          audioToggle.setAttribute('aria-pressed','false');
+        }
+      }catch(err){
+        alert('Autoplay blocked by browser. Click anywhere (or press the Play button) to start audio.');
+      }
+    });
+
+    // Passcode gate
+    const gate = document.getElementById('gate');
+    const gateInput = document.getElementById('gateInput');
+    const gateBtn = document.getElementById('gateBtn');
+    const gateMsg = document.getElementById('gateMsg');
+    const gateDemo = document.getElementById('gateDemo');
+
+    function enterGate(){
+      if(gateInput.value === PASSCODE){
+        gate.style.display = 'none';
+        gateMsg.textContent = '';
+        gateInput.value = '';
+        // focus first interactive element on page (accessible)
+        document.querySelector('.btn')?.focus();
+      } else {
+        gateMsg.textContent = 'Incorrect passcode. Try again.';
+        gateInput.focus();
+      }
+    }
+
+    gateBtn.addEventListener('click', enterGate);
+    gateInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') enterGate(); });
+
+    // Demo button reveals the gallery for preview (doesn't remove gate permanently)
+    gateDemo.addEventListener('click', () => {
+      if(gate.style.display !== 'none'){
+        gate.style.display = 'none';
+        gateMsg.textContent = 'Demo opened — gallery visible. Refresh page to see gate again.';
+      }
+    });
+
+    // Small focus/enter accessibility improvement: let clicking "Enter Gallery" scroll to gallery
+    document.querySelectorAll('a[href^="#"]').forEach(a => {
+      a.addEventListener('click', (e) => {
+        const id = a.getAttribute('href').slice(1);
+        const el = document.getElementById(id);
+        if(el){ e.preventDefault(); el.scrollIntoView({behavior:'smooth', block:'start'}); }
+      });
+    });
+
+    // If you want to programmatically change PASSCODE, do it near the top of the script.
+  </script>
+</body>
+</html>
